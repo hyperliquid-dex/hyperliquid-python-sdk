@@ -47,7 +47,7 @@ python examples/basic_order.py
 
 1. Download `Poetry`: https://python-poetry.org/. 
    - Note that in the install script you might have to set `symlinks=True` in `venv.EnvBuilder`.
-   - Note that Poetry v2 is not supported, so you'll need to specify a specific version e.g. curl -sSL https://install.python-poetry.org | POETRY_VERSION=1.4.1 python3 - 
+   - Note that Poetry v2 (`>=2.0.0`) is required (matching `pyproject.toml`, `Makefile`, and CI); you can install it via `make poetry-download`.
 
 2. Point poetry to correct version of python. For development we require python 3.10 exactly. Some dependencies have issues on 3.11, while older versions don't have correct typing support.
 `brew install python@3.10 && poetry env use /opt/homebrew/Cellar/python@3.10/3.10.16/bin/python3.10`
