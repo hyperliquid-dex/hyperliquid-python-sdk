@@ -2,7 +2,7 @@ import eth_account
 import pytest
 from eth_utils import to_hex
 
-from hyperliquid.exchange import _multi_sig_payload_action
+from hyperliquid.exchange import Exchange, _multi_sig_payload_action
 from hyperliquid.utils.signing import (
     OrderRequest,
     ScheduleCancelAction,
@@ -288,3 +288,78 @@ def test_schedule_cancel_action():
     assert signature_testnet["r"] == "0x4e4f2dbd4107c69783e251b7e1057d9f2b9d11cee213441ccfa2be63516dc5bc"
     assert signature_testnet["s"] == "0x706c656b23428c8ba356d68db207e11139ede1670481a9e01ae2dfcdb0e1a678"
     assert signature_testnet["v"] == 27
+
+
+VAULT_ADDRESS = "0x1719884eb866cb12b2686399699950d60822350c"
+OTHER_ADDRESS = "0x0000000000000000000000000000000000000001"
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda e: e.schedule_cancel(None), id="schedule_cancel"),
+        pytest.param(lambda e: e.noop(0), id="noop"),
+        pytest.param(lambda e: e.set_referrer("ABC"), id="set_referrer"),
+        pytest.param(lambda e: e.create_sub_account("example"), id="create_sub_account"),
+        pytest.param(lambda e: e.sub_account_transfer(OTHER_ADDRESS, True, 1), id="sub_account_transfer"),
+        pytest.param(
+            lambda e: e.sub_account_spot_transfer(OTHER_ADDRESS, True, "USDC:0x6d1e7cde53ba9467b783cb7c530ce054", 1.0),
+            id="sub_account_spot_transfer",
+        ),
+        pytest.param(lambda e: e.vault_usd_transfer(OTHER_ADDRESS, True, 1), id="vault_usd_transfer"),
+        pytest.param(lambda e: e.spot_deploy_register_token("TEST", 2, 8, 1, "Test"), id="spot_deploy_register_token"),
+        pytest.param(
+            lambda e: e.spot_deploy_user_genesis(1, [(OTHER_ADDRESS, "1")], []), id="spot_deploy_user_genesis"
+        ),
+        pytest.param(lambda e: e.spot_deploy_freeze_user(1, OTHER_ADDRESS, True), id="spot_deploy_freeze_user"),
+        pytest.param(lambda e: e.spot_deploy_enable_freeze_privilege(1), id="spot_deploy_enable_freeze_privilege"),
+        pytest.param(lambda e: e.spot_deploy_genesis(1, "100", False), id="spot_deploy_genesis"),
+        pytest.param(lambda e: e.spot_deploy_register_spot(1, 0), id="spot_deploy_register_spot"),
+        pytest.param(
+            lambda e: e.spot_deploy_register_hyperliquidity(1, 1.0, 1.0, 1, None),
+            id="spot_deploy_register_hyperliquidity",
+        ),
+        pytest.param(
+            lambda e: e.spot_deploy_set_deployer_trading_fee_share(1, "1%"),
+            id="spot_deploy_set_deployer_trading_fee_share",
+        ),
+        pytest.param(
+            lambda e: e.perp_deploy_register_asset("test", None, "test:A", 2, "1.0", 1, True, None),
+            id="perp_deploy_register_asset",
+        ),
+        pytest.param(
+            lambda e: e.perp_deploy_set_oracle("test", {"test:A": "1.0"}, [], {}), id="perp_deploy_set_oracle"
+        ),
+        pytest.param(lambda e: e.c_signer_unjail_self(), id="c_signer_unjail_self"),
+        pytest.param(
+            lambda e: e.c_validator_register("1.2.3.4", "name", "description", True, 1, OTHER_ADDRESS, True, 1),
+            id="c_validator_register",
+        ),
+        pytest.param(
+            lambda e: e.c_validator_change_profile(None, "name", None, True, None, None, None),
+            id="c_validator_change_profile",
+        ),
+        pytest.param(lambda e: e.c_validator_unregister(), id="c_validator_unregister"),
+        pytest.param(lambda e: e.use_big_blocks(True), id="use_big_blocks"),
+    ],
+)
+def test_l1_action_posts_the_vault_address_it_signs(monkeypatch, call):
+    # The server hashes an L1 action with the vaultAddress of the payload, so the payload
+    # has to carry the vault address that was signed, or null when none was.
+    wallet = eth_account.Account.from_key("0x0123456789012345678901234567890123456789012345678901234567890123")
+    signed = {}
+    posted = {}
+
+    def record_sign_l1_action(wallet, action, active_pool, nonce, expires_after, is_mainnet):
+        signed["vaultAddress"] = active_pool
+        return sign_l1_action(wallet, action, active_pool, nonce, expires_after, is_mainnet)
+
+    monkeypatch.setattr("hyperliquid.exchange.sign_l1_action", record_sign_l1_action)
+    monkeypatch.setattr(Exchange, "post", lambda self, url_path, payload=None: posted.update(payload))
+    exchange = Exchange(
+        wallet, meta={"universe": []}, vault_address=VAULT_ADDRESS, spot_meta={"universe": [], "tokens": []}
+    )
+
+    call(exchange)
+
+    assert posted["vaultAddress"] == signed["vaultAddress"]
