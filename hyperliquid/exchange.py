@@ -62,6 +62,23 @@ USER_SET_ABSTRACTION_WIRE_VALUES = {
     "portfolioMargin": "p",
 }
 
+# Actions that are never signed for a vault. The server hashes an L1 action with the
+# vaultAddress of the payload, so they are posted with a null vault address.
+ACTIONS_WITHOUT_VAULT = [
+    "usdClassTransfer",
+    "sendAsset",
+    "setReferrer",
+    "createSubAccount",
+    "subAccountTransfer",
+    "subAccountSpotTransfer",
+    "vaultTransfer",
+    "spotDeploy",
+    "perpDeploy",
+    "CSignerAction",
+    "CValidatorAction",
+    "evmUserModify",
+]
+
 
 def _multi_sig_payload_action(inner_action):
     if inner_action.get("type") != "userSetAbstraction":
@@ -103,7 +120,7 @@ class Exchange(API):
             "action": action,
             "nonce": nonce,
             "signature": signature,
-            "vaultAddress": self.vault_address if action["type"] not in ["usdClassTransfer", "sendAsset"] else None,
+            "vaultAddress": self.vault_address if action["type"] not in ACTIONS_WITHOUT_VAULT else None,
             "expiresAfter": self.expires_after,
         }
         logging.debug(payload)
