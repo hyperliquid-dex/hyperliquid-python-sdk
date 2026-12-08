@@ -59,8 +59,9 @@ class Info(API):
             perp_dexs = [""]
         else:
             for i, perp_dex in enumerate(self.perp_dexs()[1:]):
-                # builder-deployed perp dexs start at 110000
-                perp_dex_to_offset[perp_dex["name"]] = 110000 + i * 10000
+                # builder-deployed perp dexs start at 110000; deactivated slots may be None
+                if perp_dex is not None:
+                    perp_dex_to_offset[perp_dex["name"]] = 110000 + i * 10000
 
         for perp_dex in perp_dexs:
             offset = perp_dex_to_offset[perp_dex]

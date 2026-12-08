@@ -169,7 +169,7 @@ class Exchange(API):
         timestamp = get_timestamp_ms()
 
         if builder:
-            builder["b"] = builder["b"].lower()
+            builder = {"b": builder["b"].lower(), "f": builder["f"]}
         order_action = order_wires_to_order_action(order_wires, builder, grouping)
 
         signature = sign_l1_action(
@@ -280,6 +280,8 @@ class Exchange(API):
             if coin != item["coin"]:
                 continue
             szi = float(item["szi"])
+            if szi == 0:
+                continue
             if not sz:
                 sz = abs(szi)
             is_buy = True if szi < 0 else False
