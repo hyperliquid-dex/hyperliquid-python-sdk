@@ -288,3 +288,53 @@ def test_schedule_cancel_action():
     assert signature_testnet["r"] == "0x4e4f2dbd4107c69783e251b7e1057d9f2b9d11cee213441ccfa2be63516dc5bc"
     assert signature_testnet["s"] == "0x706c656b23428c8ba356d68db207e11139ede1670481a9e01ae2dfcdb0e1a678"
     assert signature_testnet["v"] == 27
+
+
+def test_info_perp_dexs_skips_none_slots_preserving_hip3_offsets(monkeypatch):
+    from hyperliquid.info import Info
+
+    monkeypatch.setattr(Info, "perp_dexs", lambda self: [None, None, {"name": "xyz"}])
+    monkeypatch.setattr(
+        Info,
+        "meta",
+        lambda self, dex="": {"universe": [{"name": "xyz:SP500", "szDecimals": 2}]},
+    )
+
+    info = Info(skip_ws=True, spot_meta={"universe": [], "tokens": []}, perp_dexs=["xyz"])
+
+    assert info.coin_to_asset["xyz:SP500"] == 120000
+    assert info.asset_to_sz_decimals[120000] == 2
+
+
+def test_exchange_bulk_orders_does_not_mutate_builder_and_market_close_skips_zero_position(monkeypatch):
+    from hyperliquid.exchange import Exchange
+    from hyperliquid.info import Info
+    from hyperliquid.utils.types import BuilderInfo
+
+    wallet = eth_account.Account.from_key("0x0123456789012345678901234567890123456789012345678901234567890123")
+    ex = Exchange(
+        wallet,
+        meta={"universe": [{"name": "BTC", "szDecimals": 5}]},
+        spot_meta={"universe": [], "tokens": []},
+    )
+    posted = []
+
+    def _capture_post(action, _sig, _nonce):
+        posted.append(action)
+        return {"status": "ok"}
+
+    monkeypatch.setattr(ex, "_post_action", _capture_post)
+
+    caller_builder: BuilderInfo = {"b": "0xAbCdEf0123456789AbCdEf0123456789AbCdEf01", "f": 10}
+    ex.order("BTC", True, 0.01, 50000.0, {"limit": {"tif": "Gtc"}}, builder=caller_builder)
+    assert caller_builder["b"] == "0xAbCdEf0123456789AbCdEf0123456789AbCdEf01"
+    assert posted[-1]["builder"]["b"] == "0xabcdef0123456789abcdef0123456789abcdef01"
+
+    monkeypatch.setattr(
+        Info,
+        "user_state",
+        lambda self, address, dex="": {"assetPositions": [{"position": {"coin": "BTC", "szi": "0.0"}}]},
+    )
+    before_count = len(posted)
+    assert ex.market_close("BTC") is None
+    assert len(posted) == before_count
