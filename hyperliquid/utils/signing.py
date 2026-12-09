@@ -482,6 +482,15 @@ def float_to_wire(x: float) -> str:
     return f"{normalized:f}"
 
 
+def amount_to_wire(x: Any) -> str:
+    # str() renders small or large floats in scientific notation (e.g. str(0.00005) == "5e-05"),
+    # which is not a plain decimal string as expected by the API.
+    s = str(x)
+    if "e" in s or "E" in s:
+        return f"{Decimal(s):f}"
+    return s
+
+
 def float_to_int_for_hashing(x: float) -> int:
     return float_to_int(x, 8)
 
