@@ -18,6 +18,7 @@ from hyperliquid.utils.signing import (
     OrderType,
     OrderWire,
     ScheduleCancelAction,
+    amount_to_wire,
     float_to_usd_int,
     get_timestamp_ms,
     order_request_to_order_wire,
@@ -473,7 +474,7 @@ class Exchange(API):
 
     def usd_class_transfer(self, amount: float, to_perp: bool) -> Any:
         timestamp = get_timestamp_ms()
-        str_amount = str(amount)
+        str_amount = amount_to_wire(amount)
         if self.vault_address:
             str_amount += f" subaccount:{self.vault_address}"
 
@@ -496,7 +497,7 @@ class Exchange(API):
         Token must match the collateral token if transferring to or from a perp dex.
         """
         timestamp = get_timestamp_ms()
-        str_amount = str(amount)
+        str_amount = amount_to_wire(amount)
 
         action = {
             "type": "sendAsset",
@@ -544,7 +545,7 @@ class Exchange(API):
             "subAccountUser": sub_account_user,
             "isDeposit": is_deposit,
             "token": token,
-            "amount": str(amount),
+            "amount": amount_to_wire(amount),
         }
         signature = sign_l1_action(
             self.wallet,
@@ -578,7 +579,7 @@ class Exchange(API):
 
     def usd_transfer(self, amount: float, destination: str) -> Any:
         timestamp = get_timestamp_ms()
-        action = {"destination": destination, "amount": str(amount), "time": timestamp, "type": "usdSend"}
+        action = {"destination": destination, "amount": amount_to_wire(amount), "time": timestamp, "type": "usdSend"}
         is_mainnet = self.base_url == MAINNET_API_URL
         signature = sign_usd_transfer_action(self.wallet, action, is_mainnet)
         return self._post_action(
@@ -591,7 +592,7 @@ class Exchange(API):
         timestamp = get_timestamp_ms()
         action = {
             "destination": destination,
-            "amount": str(amount),
+            "amount": amount_to_wire(amount),
             "token": token,
             "time": timestamp,
             "type": "spotSend",
@@ -623,7 +624,7 @@ class Exchange(API):
 
     def withdraw_from_bridge(self, amount: float, destination: str) -> Any:
         timestamp = get_timestamp_ms()
-        action = {"destination": destination, "amount": str(amount), "time": timestamp, "type": "withdraw3"}
+        action = {"destination": destination, "amount": amount_to_wire(amount), "time": timestamp, "type": "withdraw3"}
         is_mainnet = self.base_url == MAINNET_API_URL
         signature = sign_withdraw_from_bridge_action(self.wallet, action, is_mainnet)
         return self._post_action(
@@ -843,8 +844,8 @@ class Exchange(API):
         timestamp = get_timestamp_ms()
         register_hyperliquidity = {
             "spot": spot,
-            "startPx": str(start_px),
-            "orderSz": str(order_sz),
+            "startPx": amount_to_wire(start_px),
+            "orderSz": amount_to_wire(order_sz),
             "nOrders": n_orders,
         }
         if n_seeded_levels is not None:
