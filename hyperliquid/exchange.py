@@ -128,7 +128,11 @@ class Exchange(API):
 
         # Calculate Slippage
         px *= (1 + slippage) if is_buy else (1 - slippage)
-        # We round px to 5 significant figures and 6 decimals for perps, 8 decimals for spot
+        # Integer prices are always allowed, even with more than 5 significant figures.
+        # examples/rounding.py rounds anything above 100k to an integer for that reason.
+        if px > 100_000:
+            return float(round(px))
+        # Otherwise round to 5 significant figures and 6 decimals for perps, 8 decimals for spot.
         return round(float(f"{px:.5g}"), (6 if not is_spot else 8) - self.info.asset_to_sz_decimals[asset])
 
     # expires_after will cause actions to be rejected after that timestamp in milliseconds
