@@ -126,6 +126,41 @@ def test_l1_action_signing_order_with_cloid_matches():
     assert signature_testnet["v"] == 28
 
 
+def test_cloid_is_normalized_to_lowercase_hex():
+    # The exchange parses the cloid into 16 bytes and hashes it back as lowercase hex, so an
+    # uppercase cloid must sign exactly like its lowercase form.
+    cloid = Cloid.from_str("0x0000000000000000000000000000ABCD")
+    assert cloid.to_raw() == "0x0000000000000000000000000000abcd"
+
+    def order_hash(raw_cloid: str) -> str:
+        order_request: OrderRequest = {
+            "coin": "ETH",
+            "is_buy": True,
+            "sz": 100,
+            "limit_px": 100,
+            "reduce_only": False,
+            "order_type": {"limit": {"tif": "Gtc"}},
+            "cloid": Cloid.from_str(raw_cloid),
+        }
+        order_action = order_wires_to_order_action([order_request_to_order_wire(order_request, 1)])
+        return to_hex(action_hash(order_action, None, 0, None))
+
+    assert order_hash("0x0000000000000000000000000000ABCD") == order_hash("0x0000000000000000000000000000abcd")
+
+
+@pytest.mark.parametrize(
+    "raw_cloid",
+    [
+        "0x0000000000000000000000000000000g",
+        "0x0000000000000000000000000000 001",
+        "0x-0000000000000000000000000000001",
+    ],
+)
+def test_cloid_rejects_non_hex_strings(raw_cloid):
+    with pytest.raises(TypeError):
+        Cloid.from_str(raw_cloid)
+
+
 def test_l1_action_signing_matches_with_vault():
     wallet = eth_account.Account.from_key("0x0123456789012345678901234567890123456789012345678901234567890123")
     action = {"type": "dummy", "num": float_to_int_for_hashing(1000)}

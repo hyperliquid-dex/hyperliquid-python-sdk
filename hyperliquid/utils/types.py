@@ -195,9 +195,14 @@ class Cloid:
     def __init__(self, raw_cloid: str):
         self._raw_cloid: str = raw_cloid
         self._validate()
+        # Store the cloid in lowercase hex (as the Rust SDK formats it), so the signed
+        # action does not depend on the case used by the caller.
+        self._raw_cloid = self._raw_cloid.lower()
 
     def _validate(self):
         if not self._raw_cloid[:2] == "0x":
+            raise TypeError("cloid is not a hex string")
+        if any(c not in "0123456789abcdefABCDEF" for c in self._raw_cloid[2:]):
             raise TypeError("cloid is not a hex string")
         if not len(self._raw_cloid[2:]) == 32:
             raise TypeError("cloid is not 16 bytes")
