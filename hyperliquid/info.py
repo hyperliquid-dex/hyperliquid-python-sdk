@@ -1,4 +1,4 @@
-from hyperliquid.api import API
+from hyperliquid.api import API, DEFAULT_KEEPALIVE_TIMEOUT
 from hyperliquid.utils.types import (
     Any,
     Callable,
@@ -25,8 +25,9 @@ class Info(API):
         # the original dex.
         perp_dexs: Optional[List[str]] = None,
         timeout: Optional[float] = None,
+        keepalive_timeout: Optional[float] = DEFAULT_KEEPALIVE_TIMEOUT,
     ):  # pylint: disable=too-many-locals
-        super().__init__(base_url, timeout)
+        super().__init__(base_url, timeout, keepalive_timeout=keepalive_timeout)
         self.ws_manager: Optional[WebsocketManager] = None
         if not skip_ws:
             self.ws_manager = WebsocketManager(self.base_url)
