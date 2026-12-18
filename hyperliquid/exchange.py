@@ -5,7 +5,7 @@ import secrets
 import eth_account
 from eth_account.signers.local import LocalAccount
 
-from hyperliquid.api import API
+from hyperliquid.api import API, DEFAULT_KEEPALIVE_TIMEOUT
 from hyperliquid.info import Info
 from hyperliquid.utils.constants import MAINNET_API_URL
 from hyperliquid.utils.signing import (
@@ -90,13 +90,30 @@ class Exchange(API):
         spot_meta: Optional[SpotMeta] = None,
         perp_dexs: Optional[List[str]] = None,
         timeout: Optional[float] = None,
+        keepalive_timeout: Optional[float] = DEFAULT_KEEPALIVE_TIMEOUT,
     ):
-        super().__init__(base_url, timeout)
+        super().__init__(base_url, timeout, keepalive_timeout=keepalive_timeout)
         self.wallet = wallet
         self.vault_address = vault_address
         self.account_address = account_address
-        self.info = Info(base_url, True, meta, spot_meta, perp_dexs, timeout)
+        self.info = Info(base_url, True, meta, spot_meta, perp_dexs, timeout, keepalive_timeout=keepalive_timeout)
         self.expires_after: Optional[int] = None
+
+    def is_alive(self, check_connection: bool = False) -> bool:
+        """Check whether both the Exchange and Info HTTP sessions are healthy."""
+        return super().is_alive(check_connection=check_connection) and self.info.is_alive(
+            check_connection=check_connection
+        )
+
+    def reconnect(self) -> None:
+        """Reconnect both the Exchange and Info HTTP sessions."""
+        super().reconnect()
+        self.info.reconnect()
+
+    def close(self) -> None:
+        """Close both the Exchange and Info HTTP sessions."""
+        super().close()
+        self.info.close()
 
     def _post_action(self, action, signature, nonce):
         payload = {
