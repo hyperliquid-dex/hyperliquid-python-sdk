@@ -4,6 +4,8 @@ The SDK's real signing path is used: ``sign_inner`` is wrapped to capture the EI
 be asked to sign, and ``API.post`` is stubbed so nothing is sent.
 """
 
+from typing import cast
+
 import copy
 import json
 
@@ -17,6 +19,8 @@ from hyperliquid.utils import constants, signing
 from hyperliquid.utils.clear_sign import CRITICAL, DANGER, Meta, describe_action, explain_request, typed_data_digest
 from hyperliquid.utils.clear_sign.action_schemas import ACTION_SCHEMAS
 from hyperliquid.utils.clear_sign.schemas import USER_SIGNED_SCHEMAS
+from hyperliquid.utils.types import Meta as SdkMeta
+from hyperliquid.utils.types import SpotMeta as SdkSpotMeta
 
 META = {
     "universe": [
@@ -64,14 +68,18 @@ def sdk_fixture(monkeypatch):
         cap.sigs.append(sig)
         return sig
 
+    def fake_post(self, path, payload=None):  # pylint: disable=unused-argument
+        cap.posts.append(json.loads(json.dumps(payload)))
+        return {"status": "ok"}
+
     monkeypatch.setattr(signing, "sign_inner", spy)
-    monkeypatch.setattr(
-        api_mod.API,
-        "post",
-        lambda self, path, payload=None: cap.posts.append(json.loads(json.dumps(payload))) or {"status": "ok"},
-    )
+    monkeypatch.setattr(api_mod.API, "post", fake_post)
     wallet = Account.from_key("0x" + "11" * 32)  # pylint: disable=no-value-for-parameter
-    return Exchange(wallet, constants.MAINNET_API_URL, meta=META, spot_meta=SPOT_META), wallet, cap
+    # The fixtures carry extra fields real API responses have, so they are cast rather than typed literally.
+    exchange = Exchange(
+        wallet, constants.MAINNET_API_URL, meta=cast(SdkMeta, META), spot_meta=cast(SdkSpotMeta, SPOT_META)
+    )
+    return exchange, wallet, cap
 
 
 def ctx(post):
