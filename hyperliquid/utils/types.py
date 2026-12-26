@@ -37,6 +37,7 @@ SpotAssetCtx = TypedDict(
 SpotMetaAndAssetCtxs = Tuple[SpotMeta, List[SpotAssetCtx]]
 
 AllMidsSubscription = TypedDict("AllMidsSubscription", {"type": Literal["allMids"]})
+FastAssetCtxsSubscription = TypedDict("FastAssetCtxsSubscription", {"type": Literal["fastAssetCtxs"]})
 BboSubscription = TypedDict("BboSubscription", {"type": Literal["bbo"], "coin": str})
 L2BookSubscription = TypedDict("L2BookSubscription", {"type": Literal["l2Book"], "coin": str})
 TradesSubscription = TypedDict("TradesSubscription", {"type": Literal["trades"], "coin": str})
@@ -56,6 +57,7 @@ ActiveAssetDataSubscription = TypedDict(
 # If adding new subscription types that contain coin's don't forget to handle automatically rewrite name to coin in info.subscribe
 Subscription = Union[
     AllMidsSubscription,
+    FastAssetCtxsSubscription,
     BboSubscription,
     L2BookSubscription,
     TradesSubscription,
@@ -72,6 +74,8 @@ Subscription = Union[
 
 AllMidsData = TypedDict("AllMidsData", {"mids": Dict[str, str]})
 AllMidsMsg = TypedDict("AllMidsMsg", {"channel": Literal["allMids"], "data": AllMidsData})
+# The data is base64-encoded raw DEFLATE, not a decoded JSON object.
+FastAssetCtxsMsg = TypedDict("FastAssetCtxsMsg", {"channel": Literal["fastAssetCtxs"], "data": str})
 L2Level = TypedDict("L2Level", {"px": str, "sz": str, "n": int})
 L2BookData = TypedDict("L2BookData", {"coin": str, "levels": Tuple[List[L2Level], List[L2Level]], "time": int})
 L2BookMsg = TypedDict("L2BookMsg", {"channel": Literal["l2Book"], "data": L2BookData})
@@ -169,6 +173,7 @@ OtherWsMsg = TypedDict(
 )
 WsMsg = Union[
     AllMidsMsg,
+    FastAssetCtxsMsg,
     BboMsg,
     L2BookMsg,
     TradesMsg,
