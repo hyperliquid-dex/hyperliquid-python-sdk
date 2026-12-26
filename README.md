@@ -43,6 +43,29 @@ vim examples/config.json
 python examples/basic_order.py
 ```
 
+For mark and mid prices, subscribe to the public `fastAssetCtxs` WebSocket feed.
+The callback receives the wire message, so base64-decode and decompress the raw
+DEFLATE payload before reading prices:
+
+```python
+import base64
+import json
+import zlib
+
+from hyperliquid.info import Info
+
+info = Info()
+
+def on_asset_contexts(message):
+    contexts = json.loads(zlib.decompress(base64.b64decode(message["data"]), wbits=-15))
+    print(contexts)
+
+info.subscribe({"type": "fastAssetCtxs"}, on_asset_contexts)
+```
+
+The first message is a snapshot; subsequent updates contain only changed coins
+and fields. A null `midPx` indicates that the book has no mid.
+
 ## Getting started with contributing to this repo
 
 1. Download `Poetry`: https://python-poetry.org/. 
