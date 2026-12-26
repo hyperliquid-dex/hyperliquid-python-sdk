@@ -13,6 +13,8 @@ ActiveSubscription = NamedTuple("ActiveSubscription", [("callback", Callable[[An
 def subscription_to_identifier(subscription: Subscription) -> str:
     if subscription["type"] == "allMids":
         return "allMids"
+    elif subscription["type"] == "fastAssetCtxs":
+        return "fastAssetCtxs"
     elif subscription["type"] == "l2Book":
         return f'l2Book:{subscription["coin"].lower()}'
     elif subscription["type"] == "trades":
@@ -44,6 +46,8 @@ def ws_msg_to_identifier(ws_msg: WsMsg) -> Optional[str]:
         return "pong"
     elif ws_msg["channel"] == "allMids":
         return "allMids"
+    elif ws_msg["channel"] == "fastAssetCtxs":
+        return "fastAssetCtxs"
     elif ws_msg["channel"] == "l2Book":
         return f'l2Book:{ws_msg["data"]["coin"].lower()}'
     elif ws_msg["channel"] == "trades":
