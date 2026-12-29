@@ -154,9 +154,11 @@ class WebsocketManager(threading.Thread):
         if not self.ws_ready:
             raise NotImplementedError("Can't unsubscribe before websocket connected")
         identifier = subscription_to_identifier(subscription)
-        active_subscriptions = self.active_subscriptions[identifier]
+        active_subscriptions = self.active_subscriptions.get(identifier, [])
         new_active_subscriptions = [x for x in active_subscriptions if x.subscription_id != subscription_id]
+        if len(active_subscriptions) == len(new_active_subscriptions):
+            return False
         if len(new_active_subscriptions) == 0:
             self.ws.send(json.dumps({"method": "unsubscribe", "subscription": subscription}))
         self.active_subscriptions[identifier] = new_active_subscriptions
-        return len(active_subscriptions) != len(new_active_subscriptions)
+        return True
