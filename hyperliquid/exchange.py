@@ -169,6 +169,7 @@ class Exchange(API):
         timestamp = get_timestamp_ms()
 
         if builder:
+            builder = builder.copy()
             builder["b"] = builder["b"].lower()
         order_action = order_wires_to_order_action(order_wires, builder, grouping)
 
