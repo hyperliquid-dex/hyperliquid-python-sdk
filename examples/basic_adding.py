@@ -183,31 +183,40 @@ class BasicAdder:
     def poll(self) -> None:
         """Poll open orders and user positions periodically."""
         while True:
-            # Fetch open orders
-            open_orders = self.info.open_orders(self.exchange.wallet.address)
-            print("open_orders", open_orders)
-
-            # Collect valid order IDs (from recently cancelled orders and resting orders)
-            ok_oids = set(self.recently_cancelled_oid_to_time.keys())
-            for provide_state in self.provide_state.values():
-                if provide_state["type"] == "resting":
-                    ok_oids.add(provide_state["oid"])
-
-            # Cancel any unknown orders
-            for open_order in open_orders:
-                if open_order["coin"] == COIN and open_order["oid"] not in ok_oids:
-                    print("Cancelling unknown oid", open_order["oid"])
-                    self.exchange.cancel(open_order["coin"], open_order["oid"])
-
-            # Clean up recently cancelled orders after a timeout
-            current_time = get_timestamp_ms()
-            self.recently_cancelled_oid_to_time = {
-                oid: timestamp
-                for oid, timestamp in self.recently_cancelled_oid_to_time.items()
-                if current_time - timestamp <= CANCEL_CLEANUP_TIME
-            }
-            self.refresh_position()
+            # A single failed request (a rate limit, a dropped connection) must not stop the poller:
+            # without the position refresh the strategy stops placing orders after the next fill
+            try:
+                self.poll_once()
+            except Exception:
+                logging.exception("Polling failed, retrying in %s s", POLL_INTERVAL)
             time.sleep(POLL_INTERVAL)
+
+    def poll_once(self) -> None:
+        """Fetch open orders, cancel unknown orders and refresh the position."""
+        # Fetch open orders
+        open_orders = self.info.open_orders(self.exchange.wallet.address)
+        print("open_orders", open_orders)
+
+        # Collect valid order IDs (from recently cancelled orders and resting orders)
+        ok_oids = set(self.recently_cancelled_oid_to_time.keys())
+        for provide_state in self.provide_state.values():
+            if provide_state["type"] == "resting":
+                ok_oids.add(provide_state["oid"])
+
+        # Cancel any unknown orders
+        for open_order in open_orders:
+            if open_order["coin"] == COIN and open_order["oid"] not in ok_oids:
+                print("Cancelling unknown oid", open_order["oid"])
+                self.exchange.cancel(open_order["coin"], open_order["oid"])
+
+        # Clean up recently cancelled orders after a timeout
+        current_time = get_timestamp_ms()
+        self.recently_cancelled_oid_to_time = {
+            oid: timestamp
+            for oid, timestamp in self.recently_cancelled_oid_to_time.items()
+            if current_time - timestamp <= CANCEL_CLEANUP_TIME
+        }
+        self.refresh_position()
 
     def refresh_position(self) -> None:
         """Refresh the user’s current position."""

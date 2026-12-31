@@ -135,6 +135,8 @@ disable = """
 # Directories that are not visited by pytest collector:
 norecursedirs =["hooks", "*.egg", ".eggs", "dist", "build", "docs", ".tox", ".git", "__pycache__"]
 doctest_optionflags = ["NUMBER", "NORMALIZE_WHITESPACE", "IGNORE_EXCEPTION_DETAIL"]
+# Make the example strategies importable from the tests
+pythonpath = ["examples"]
 
 # Extra options:
 addopts = [
